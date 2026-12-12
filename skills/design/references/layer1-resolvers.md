@@ -27,21 +27,22 @@ Common shape over all source entities. Commands work with this; they never deal 
   title:           string,         # short human label (derive from id slug or industry+style)
   description:     string,         # 2-4 sentence neutral description (truncated in list, full in deep-fetch)
   why_it_works:    string,         # 2-4 sentence UX insight (only after deep-fetch for type='page')
-  screenshot_url?: string,         # absolute URL or local path; may be missing
+  screenshot_url?: string,         # usable image observed by this client
+  media?:          object,         # page preview candidate and source provenance
   source:          string,         # 'designlib_mcp' | 'landing_pattern_fallback' | 'csv' | 'hig' | 'free' | 'project_tokens'
   raw:             object          # original entity JSON for deep use; do not project to user
 }
 ```
 
-**Note on `type='page'`:** `list_inspiration_pages` returns a SUBSET of fields. Full payload (palette, typography, sections, generation_prompt, why_it_works, generation_constraints, inspiration_metadata) requires a follow-up `get_inspiration_page(page_id=<id>)`. The resolver normalises the LIST response into `DesignReference[]`; deep-fetch is the caller's responsibility (e.g. `/create` deep-fetches after the user picks).
+**Page references:** the resolver prefers short recommendations. The caller deep-fetches chosen IDs via `get_inspiration_page(page_id=<id>)` for the palette, typography, sections and generation guidance. The legacy compatibility branch deep-fetches a bounded comparison set when summaries lack structural evidence. The resolver surfaces partial matches and search limitations separately from its usable reference array.
 
 ## Resolution order (strict, do not reorder)
 
 ```
 1. project tokens     (only for type ∈ {palette, font_pair} when caller explicitly wants them)
-1a. iOS short-circuit  (type='page' + platform='ios' → skip MCP, fall to landing_patterns/HIG)
+1a. Native short-circuit (type='page' + native target → skip web page catalog; use landing_patterns/HIG)
 2. designlib MCP      (primary source for most types; SINGULAR filter values per call)
-2b. landing_pattern fallback (only for type='page' when step 2 returns empty)
+2b. landing_pattern fallback (types and purposes it actually supports)
 3. local CSV          (BM25 over skills/design/data/, for types present in CSV)
 4. iOS HIG            (only when filters.platform == 'ios')
 5. free generation    (last resort, mark source='free' and pass through Layer 2 filters)
@@ -58,10 +59,9 @@ def get_design_reference(type, filters, limit=3):
         if caller_wants_existing(filters):
             return project_tokens_as_reference()
 
-    # 1a. iOS: skip inspiration_pages (web-only entity); jump to landing_patterns
-    if type == 'page' and filters.get('platform') == 'ios':
-        fb = mcp__designlib__list_landing_patterns(narrow_filters(filters), limit=limit)
-        return [normalize(r, source='landing_pattern_fallback') for r in fb] if fb else hig_or_free(filters, limit)
+    # A page lookup owns its purpose, transport fallbacks and hard constraints.
+    if type == 'page':
+        return resolve_page_reference(filters, limit)
 
     # 2. designlib MCP — call with SINGULAR filter values (one mood, one signature, one keyword)
     mcp_tool = MCP_TOOL_MAP[type]
@@ -71,12 +71,6 @@ def get_design_reference(type, filters, limit=3):
         items = response.get('items', [])
         if items:
             return [normalize(r, source='designlib_mcp') for r in items]
-
-    # 2b. fallback for type='page' → landing_patterns (web)
-    if type == 'page':
-        fb = mcp__designlib__list_landing_patterns(narrow_filters(filters), limit=limit)
-        if fb:
-            return [normalize(r, source='landing_pattern_fallback') for r in fb]
 
     # 3. local CSV
     if type in CSV_TYPES:
@@ -93,6 +87,21 @@ def get_design_reference(type, filters, limit=3):
     # 5. free generation
     return free_generate(type, filters, limit=limit, source='free')
 ```
+
+### Page and section recommendations
+
+1. **Choose purpose and preserve context.** An existing web product supplies its patterns, components and tokens first. A recognized catalog `page_type` targets whole pages. A facet-supported `good_for_stage` targets a section, with `page_type` added only if both are necessary. A web dashboard, settings or workflow outside the page catalog stays web. Use its neighboring screens and local application or UX guidance first. If a compatible section analog adds value, use its stage and label what can transfer. Native targets and unresolved cross-platform references use compatible landing patterns or HIG.
+2. **Map features to facets.** Find values with `list_inspiration_page_facets` when available. Use `hard_constraints` for conditions the brief requires the *reference* to meet. Use `preferences` for signals that help rank, such as mood, product type and industry unless the user made them mandatory. Existing output constraints such as tokenized dark mode always apply to the design. A useful analog may illustrate a transferable interaction while its own theme differs.
+3. **Use the companion tool when advertised.** Call `recommend_references(page_type?, good_for_stage?, hard_constraints, preferences, limit)`; send only catalog criteria. Consume `items` and show `partial_matches` separately with their hard mismatches. If the bounded pool or response is truncated, label the search incomplete. An empty, complete `items` array means zero eligible matches for that purpose and those requirements. A valid empty response goes to contextual fallbacks, without repeating the same broad lookup in the legacy tool.
+4. **Use exact list for a legacy server.** If only the recommendation tool is absent or the server returns method-not-found, call `list_inspiration_pages` with purpose plus `hard_constraints`, and use the bounded fallback below. If the server is unreachable or unauthorized, skip remote fallbacks. A malformed response, failure or loss of pagination progress is incomplete evidence. Correct invalid arguments using the live schema before interpreting the result.
+5. **Continue from available evidence.** Fall back to compatible landing patterns if available and relevant, then applicable local CSV guidance, HIG for native or scoped free generation. Any source unable to verify a hard reference requirement may serve as guidance only. Preserve the requirement in the output and disclose the catalog gap briefly.
+
+#### Bounded legacy fallback
+
+1. Request up to 12 exact-list rows at a time with `offset=0`, then the next offset. Scan at most 48 rows. Retain each new ID and read both `total_count` and `meta.truncated`.
+2. Feed each unwrapped response to `python3 "$DESIGN_BUILDER_ROOT/skills/design/scripts/reference_fallback.py" advance` as JSON on stdin. Input fields are `response`, `offset`, `seen_ids`, `scan_limit` (48) and optional `expected_total` (the first returned total on later requests). Append returned `items`, and request at most `min(12, 48 - next_offset)` when `status='more'`. The offset advances by the length actually received. A zero-length page with an expected remainder, repeats without progress, inconsistent totals or the scan cap produce `status='incomplete'`. An empty initial page with total zero and no truncation is complete.
+3. Prioritize shortlist candidates with visible preference matches. Visible summary fields include appearance, industry, mood, style family and a limited keyword list. Other missing facets are unknown. Prefer structurally varied descriptions and spread ties across the returned pool. Deep-fetch at most nine shortlisted IDs via `get_inspiration_page(page_id=...)`, retaining their exact-list summaries when detail is unavailable. This comparison budget limits any claim about the best available reference.
+4. Feed `records` (details or retained summaries), `preferences` and `limit` (1–3) to the same script with `select`. It ranks by known preference matches and uses ordered sections and structural cues to select up to three different candidates. Keep the original records keyed by the selected IDs. A missing detail or a structure marked unknown means there is insufficient evidence for that candidate's composition. Report incomplete search when it matters. Keep the structured references that were actually returned and continue locally if they cannot anchor the requested work.
 
 ### Multi-value filters (singular at MCP, multi-call at resolver)
 
@@ -114,13 +123,13 @@ def get_design_reference_multi(type, filters_with_lists, limit=3):
     return list(seen.values())[:limit]
 ```
 
-Use this pattern in `/setup` and `/design_page` when the user's brief implies more than one mood. Document the de-dup behaviour in the user-facing card.
+This pattern is for exact singular-argument lookups. For conflicting optional moods in page recommendations, select the most relevant one for the current direction or run different directions independently.
 
 ## `MCP_TOOL_MAP`
 
 | `type`              | MCP tool                                              | Notes                                              |
 |---------------------|-------------------------------------------------------|----------------------------------------------------|
-| `'page'`            | `mcp__designlib__list_inspiration_pages`              | Plus `mcp__designlib__get_inspiration_page(page_id=...)` for deep-fetch by ID. **Web-only**. |
+| `'page'`            | `mcp__designlib__recommend_references`               | Legacy exact `list_inspiration_pages` and detail `get_inspiration_page(page_id=...)`. **Web-only**. |
 | `'animation'`       | `mcp__designlib__list_animations`                     | Plus `mcp__designlib__get_animation(animation_id=...)` for deep-fetch by ID. **Web/React-only** (iOS/Vue/vanilla → resolver returns `[]`, no fallback). Catalog size changes; verbatim TSX in `prompt_text`. See `references/animations.md`. |
 | `'palette'`         | `mcp__designlib__list_palettes`                       | -                                                  |
 | `'style'`           | `mcp__designlib__list_styles`                         | -                                                  |
@@ -153,17 +162,9 @@ When these arrive, add the rows above without touching command code — commands
 - `appearance?: 'light' | 'dark' | 'mixed'`
 - `platform?: 'web' | 'ios' | 'cross'`
 
-### `type='page'` (additions)
-- `page_type: 'marketing_landing' | 'about' | 'portfolio' | 'product_listing' | 'careers' | 'ecommerce_home' | 'blog_post' | 'signup' | 'blog_index' | 'pricing' | 'product_page'` — **always set** when calling `type='page'`.
-- `density?: 'compact' | 'comfortable' | 'spacious'`
-- `signature?: string` — **single value**. Maps to MCP `signature` param (one of `visual_signatures` facet values).
-- `good_for_stage?: string` — **single value**. Use to find pages that excel as a particular surface (e.g. `'hero_section'`, `'cta_band'`).
-- `good_for_product_type?: string`
-- `keyword?: string` — **single value**. Free-form BM25-style narrowing.
+### `type='page'` (web)
 
-inspiration_pages are web-only; for `platform='ios'` the resolver auto-falls-back to `landing_patterns` or HIG (see step 1a in pseudocode).
-
-(See `inspiration_pages.md` for vocab and field semantics.)
+Pass `platform: 'web'`, `page_type?` and/or `good_for_stage?`, plus `hard_constraints` and `preferences`. The query to the catalog requires at least one of the purpose fields; an off-list page can resolve in context without calling the catalog. Keep the two sets of constraint keys disjoint. Each supports singular `appearance`, `industry`, `density`, `mood`, `keyword`, `signature`, `style_family` and `good_for_product_type`. See [catalog and wire contract](inspiration_pages.md).
 
 ### `type='animation'` (additions)
 
@@ -192,7 +193,7 @@ Inherit only the common filters unless documented otherwise in the corresponding
 
 Commands in `commands/` invoke the resolver by stating intent in the command body, not by calling tools directly. Example phrasing inside `commands/design_page.md`:
 
-> Resolve a page reference via `get_design_reference(type='page', filters={page_type, mood: <one>, style_family: <one>}, limit=3)`. Show the user 2-3 normalised `DesignReference` cards (`title` + `description` + `why_it_works` + screenshot if present). On user pick, deep-fetch full detail via `mcp__designlib__get_inspiration_page(page_id=picked.id)`.
+> Resolve dark pricing reference candidates via `get_design_reference(type='page', filters={platform: 'web', page_type: 'pricing', hard_constraints: {appearance: 'dark'}, preferences: {industry: 'fintech', good_for_product_type: 'b2b_saas'}}, limit=3)`. Show up to three grounded cards. For a chosen catalog reference fetch detail via `get_inspiration_page(page_id=picked.id)`.
 
 The skill (`SKILL.md`) holds the operational definition of `get_design_reference()`; commands assume it works.
 
@@ -200,7 +201,7 @@ The skill (`SKILL.md`) holds the operational definition of `get_design_reference
 
 Always include `source` from the result in any `Next:` block or report you emit, so the user can see when the fallback fired:
 
-> "Used `landing_pattern_fallback` because no `inspiration_pages` matched `page_type='dashboard'` (or because `platform='ios'`)."
+> "The web dashboard has no direct page category in DesignLib. The plan follows the project's reporting and settings screens with local UX guidance."
 
 ## Layer 2 still applies
 
@@ -208,30 +209,23 @@ The resolver returns candidates. Whatever you do with them, **the candidate outp
 
 ## VARIANCE-driven structural axis (mandatory at high VARIANCE)
 
-When a caller resolves `type='page'` with `VARIANCE >= 7` (read from `design/.cache/interview.json` or explicit user instruction), the filter MUST include at least one structural axis — `signature` (e.g. `off_grid`, `asymmetric`, `scroll_narrative`, `editorial_layout`) or `good_for_stage` matched to the page's anchor section.
-
-Reason (documented v2.0 test failure on Lumen): mood-only filtering at high VARIANCE returned visually-on-brief but structurally-typical pages (xAI welcome + Synapse — both visually distinctive but both linear lengthwise). The system shipped looked bold but `/create` reproduced a classic `hero → stats → 2× feature-split → CTA → footer` chain on top of it. Without a structural axis in the resolver call, the dial never reached layout.
-
-If the user explicitly banned typical structure in `.cache/interview.json` Q7, treat it as `VARIANCE = 10` regardless of dial — structural axis is non-negotiable.
-
-Resolver implementations should warn (not block) when called with `VARIANCE >= 7` and no structural axis in `filters`:
-
-> "Warning: VARIANCE=9 but filter lacks `signature` or `good_for_stage`. Result will be mood-only — likely visually-on-brief but structurally-typical pages. Add a structural axis or expect generic layout."
+When `VARIANCE >= 7` or the system specifies a layout posture, anchor the design in a structural choice. Send a relevant, facet-supported `signature` preference or a purposeful `good_for_stage` query when it helps. When the catalog lacks a matching facet, compare actual compositions or develop the structure from the brief during Layer 2. Preserve an explicit user requirement for unconventional structure in the output and use a hard signature only when it accurately expresses a reference requirement.
 
 ## Per-section anchor pattern
 
-For multi-section page generation (e.g. `/create` on a marketing landing), a single page-level anchor is INSUFFICIENT. After the user picks the page-level anchor, run an additional resolver call per section type:
+For `/design_page`, resolve a section reference where the anchor's page-level composition leaves a consequential question open. For `/improve --restructure`, scope the lookup to the section being changed:
 
 ```python
 for section in deep_fetched_page.sections:
     stage = map_section_to_good_for_stage(section)
     section_anchors = get_design_reference(
         type='page',
-        filters={'good_for_stage': stage, 'mood': system.mood, 'appearance': system.appearance},
+        filters={'platform': 'web', 'good_for_stage': stage,
+                 'preferences': {'mood': system.mood, 'appearance': system.appearance}},
         limit=2
     )
     if section_anchors:
         deep_fetch(section_anchors[0])  # capture composition language
 ```
 
-Cost: N additional list calls (typically 4-6 for a landing). Without this loop, sections 3-N collapse to defaults — documented as the v2.0 Lumen failure where StatsBand / FinalCTA / FeatureGrid had no per-section anchor and reverted to "3 numerals horizontally" / "headline + button left-aligned" / "4-cell data row". The page-level anchor only carries the hero.
+Use a mapped stage only when the facet exists. For an unmapped section, ground the composition in the primary reference, neighboring project screens or local guidance and indicate the gap.

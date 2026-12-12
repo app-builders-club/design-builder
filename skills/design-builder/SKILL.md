@@ -9,7 +9,7 @@ Read [host compatibility](../../references/host-compatibility.md) first, then th
 [design knowledge base](../design/SKILL.md). Determine the plugin root from this
 file's absolute path: it is two directories above this skill directory.
 
-Route the user's intent to ONE shared workflow below and execute it. These are
+Read [product context](../design/references/product-context.md) to select the existing-product or new-product route. Route the user's intent to the shared workflow below and execute it. These are
 Markdown instructions to read, not shell commands or tools to invent.
 
 | Intent | Workflow |
@@ -24,6 +24,8 @@ Markdown instructions to read, not shell commands or tools to invent.
 In Codex use `$design-builder review src/`, `$design-builder setup`, or ordinary
 language. Claude Code also keeps `/design-builder:review`, `:setup`, `:start`,
 `:design_page`, `:design_screen`, `:build`, and `:improve`.
+For an ordinary-language request to create or implement an interface with no spec, carry the authorized work through a scoped brief, direction and page/native spec, then build and available verification. Do not stop merely to recommend the next routine command. Explicit `build` continues to consume specs; explicit spec commands emit markdown only.
+
 For standalone animation, video or Figma operations, load the relevant sister
 skill linked from the knowledge base rather than forcing a setup interview.
 

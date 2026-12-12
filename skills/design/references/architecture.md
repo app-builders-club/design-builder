@@ -1,11 +1,11 @@
 # Architecture — three-layer model
 
-`design-builder` is a three-layer plugin. Every command — whether the user invokes it directly (`/design-builder:setup`, `/create`, `/improve`, `/review`) — must respect the layering.
+`design-builder` is a three-layer plugin. Every command — whether the user invokes it directly (`/design-builder:setup`, `/design_page`, `/design_screen`, `/build`, `/improve`, `/review`) — must respect the layering.
 
 ```
 ┌──────────────────────────────────────────────────────────────────┐
 │  COMMANDS (commands/*.md)                                         │
-│  /design-builder:setup · start · create · improve · review        │
+│  /design-builder:setup · start · design_page · design_screen · build · improve · review        │
 │  Thin scenarios. Each = "what to ask, what to emit, where to put it." │
 └────────────────────────────┬─────────────────────────────────────┘
                              │ activates ↓
@@ -58,7 +58,7 @@ Six filters, all mandatory before emit:
 2. **Design Dials** — VARIANCE / MOTION / DENSITY (1-10 each).
 3. **Frontend Aesthetics** — typography, color, layout, motion, interaction (per-platform refs).
 4. **Anti-Patterns** — BAN 1-4 (side-stripe / gradient text / AI palette / 3-equal-card row) + technical rules.
-5. **Distinctiveness Gate** — 7 questions; HARD on `/setup`, SOFT on `/create`, evaluator inside `/review`.
+5. **Distinctiveness Gate** — contextual questions; HARD on `/setup`, HARD-with-1-retry on spec generation and spec-honoring `/build`, scoped SOFT on mechanical improvement, evaluator inside `/review`.
 6. **Output Rules** — no `// ...`, no "for brevity", no skeletons.
 
 Detail: [`distinctiveness-gate.md`](distinctiveness-gate.md), [`design-dials.md`](design-dials.md), `web/`, `ios/`.
@@ -90,7 +90,7 @@ For the `/design_page` → `/build` flow, the three-layer rule applies twice:
 2. **`/build` (emit):** Layer 1 (the spec itself, plus tokens.css and style-guide.md) + Layer 2 (filters in spec-honoring mode) → code in source tree.
 
 The Distinctiveness Gate runs in different modes per stage:
-- In `/design_page` Phase 3.7: HARD-with-1-retry against the picked references — can it stay distinctive at the chosen anchor?
+- Before `/design_page` emit: HARD-with-1-retry against the picked references — can it stay distinctive at the chosen anchor?
 - In `/build` Phase 3.7: HARD-with-1-retry against the spec — does the code preserve what the spec committed to?
 
 If the spec itself is generic (shipped a low-VARIANCE direction or used the page-level anchor for all sections without per-section anchors), Layer 2 in `/build` can't make it distinctive — that requires re-running `/design_page`.

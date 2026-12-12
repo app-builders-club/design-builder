@@ -1,6 +1,6 @@
 # inspiration_pages — schema map for the skill
 
-> What this is: a digestible map of the `inspiration_pages` table that the `designlib` MCP server exposes via `list_inspiration_pages` / `get_inspiration_page` / `list_inspiration_page_facets`. The skill loads this when any command resolves `type='page'` through `get_design_reference()`.
+> DesignLib's web reference catalog supports `recommend_references` along with exact `list_inspiration_pages`, `get_inspiration_page` and `list_inspiration_page_facets`. Load this guide when resolving `type='page'`.
 >
 > Catalog content changes independently of this plugin. Fetch live facets and totals.
 > The coverage tables below describe a historical 405-record snapshot, not current availability.
@@ -9,7 +9,7 @@
 
 Load this file when:
 
-- A command (typically `/create`) is about to filter `inspiration_pages` and you need to know which `page_type` / `mood` / `style_family` values are valid.
+- A command needs a page or section reference and you need to map the brief to facet values.
 - You need to interpret an MCP response field — e.g. what does `palette.role_intent.primary_accent` mean, or what's in `sections[]`.
 - You're deciding which fields to project into the user-facing description.
 
@@ -34,19 +34,27 @@ Load this file when:
 **style_family:** ~50 commonly-used values surfaced by the facets endpoint (out of more in the table). Always call `list_inspiration_page_facets()` to get the live vocabulary.
 **industry:** ~50 commonly-used values via facets (top: fintech 37, creative_agency 20, beauty 14, saas 11, food_beverage 11, home_goods 11, healthcare 9, wellness 9, ecommerce 9, developer_tools 7, ...).
 
-## Primary filter triad (recommended for `/create`)
+## Recommendations and exact lookup
 
-**The MCP filters are SINGULAR strings, not arrays.** `list_inspiration_pages` accepts one `mood`, one `signature`, one `keyword`, etc. To "filter by 2-3 moods", call the tool multiple times and dedupe by `id`.
+```text
+recommend_references(
+  page_type?, good_for_stage?, hard_constraints={}, preferences={}, limit=3
+) -> {items, partial_matches, meta}
+```
 
-The combination most likely to return a small, relevant set:
+Supply at least one purpose field. Both purpose fields apply when sent together. The two objects accept disjoint keys from `appearance`, `industry`, `density`, `mood`, `keyword`, `signature`, `style_family` and `good_for_product_type`. Each supplied value is a single string. `limit` is an integer from 1 to 3. Invalid arguments raise a tool error. Discover vocabulary with `list_inspiration_page_facets()`. Rank by mood and style when helpful. Save hard requirements for explicit constraints on the reference.
 
-- `page_type` — single value from the 11 above. Always set when calling `get_design_reference(type='page')`.
-- `mood` — pick ONE value per call. Source: `list_inspiration_page_facets()` → `moods`. Records carry 2-6 mood tags each (returned as array IN responses), but the filter takes one. To narrow by multiple moods, call repeatedly and intersect.
-- `style_family` — pick ONE value per call. Source: `list_inspiration_page_facets()` → `style_families`. Use as a secondary narrowing dimension.
+- `items` contains purpose-matched recommendations that satisfy every hard constraint. `partial_matches` is returned separately when the scan found zero eligible records. Each partial keeps purpose and reports the hard constraints it missed. A partial can contribute a transferable idea while the output follows the brief.
+- Each recommendation has `id`, `match_status`, `score`, `matched_preferences` (keys), `mismatches` (field, expected, actual, constraint), `description`, `use_when`, `structural_fingerprint` and `media`. The client translates useful criteria and actual structure into a concrete potential transfer. When fewer structures are known, the tool can return fewer results.
+- In `meta`, `pool_truncated` reports a bounds-limited candidate scan (`scanned_count` of `pool_count`). `truncated` reports omitted output. A truncated empty response does not establish an empty catalog.
 
-If results are empty or too few (<2): drop `style_family` first, then `mood` (keep `page_type`). If still empty, the resolver falls back to `landing_patterns` (see `layer1-resolvers.md`) and logs the fallback.
+Exact `list_inspiration_pages` keeps AND semantics with singular filters. For a legacy server, use purpose plus hard constraints and the bounded client ranking in [Layer 1 resolution](layer1-resolvers.md). `get_inspiration_page(page_id=...)` provides detail and keeps the existing response shape.
 
-## Vocab (live values from `list_inspiration_page_facets`)
+### Example
+
+For dark B2B fintech pricing, use `page_type='pricing'`, `hard_constraints={appearance: 'dark'}` and `preferences={good_for_product_type: 'b2b_saas', industry: 'fintech'}` where those last two signals describe a preference. Compare the directions by interaction or composition, such as price comparison versus cost estimation. If the user requires an industry-matched reference, move `industry` to hard constraints. A light fintech reference, if returned as a partial, can inform an interaction while the implementation keeps the dark theme.
+
+## Vocab examples (historical snapshot)
 
 ### `moods` (19 values)
 `confident`, `editorial`, `approachable`, `calm`, `warm`, `minimal`, `playful`, `energetic`, `elegant_luxury`, `techy`, `organic`, `futuristic`, `moody`, `clinical`, `maximalist`, `retro_vintage`, `brutalist`, `cool`, `mysterious`.
@@ -76,19 +84,20 @@ When the future `inspiration_parts` entity ships, it will carry just the part ra
 
 ### Top-level identity (in list response)
 - `id` — `page_<slug>`. Stable. Use for `get_inspiration_page(page_id=<id>)` deep-fetch. **The param is named `page_id`, not `id`.**
-- `screenshot_path` — `images/<cat>/<file>.jpg`. Locally gitignored at the MCP-server side; might be a public URL once Storage is wired up. **Treat as optional — may be missing or 404.**
+- `screenshot_path` — legacy image location, usually a path like `images/<cat>/<file>.jpg` relative to the MCP server. An absolute HTTP(S) value is a preview candidate whose load still needs verification.
 
 ### Classification (flat, easy to filter — in list response)
-- `page_type` — see triad.
+- `page_type` — see catalog coverage above.
 - `style_family`, `industry`, `appearance` — string facets.
 - `mood` — array of 2-6 mood tags **in the response**; filter param is singular.
-- `keywords` — array of 8-20 free-form tags in the response; filter param `keyword` is singular.
+- `keywords` — exact list exposes up to eight tags. The full entity has more. The exact filter `keyword` is singular and checks membership in the full tag array.
 
 ### Classification (only in deep-fetch)
 - `landing_pattern_id` — soft-ref to `landing_patterns.id` (NOT a foreign key; only ~34 of these are canonical, the other ~87 are ad-hoc IDs). Useful for cross-linking but don't enforce existence.
 - `audience` — string.
 - `product_category` — string.
 - `density` — `"compact" | "comfortable" | "spacious" | null`.
+- `url_guess` — provenance hint for the original site. Leave it as a hint and omit automatic navigation or capture.
 
 ### Tag arrays (only in deep-fetch)
 - `visual_signatures` — distinctive surface treatments.
@@ -104,7 +113,7 @@ When the future `inspiration_parts` entity ships, it will carry just the part ra
 - `sections` — **ordered array of section objects**. Each section has its own type + content schema. When generating, walk sections in order; pull copy + structural intent from each.
 - `effects` — animation / parallax / transition cues.
 - `interaction_cues` — hover behaviour, scroll triggers.
-- `generation_constraints` — `{ hard_rules, soft_guidance } | null`. Backfilled across all 11 page_types as of 2026-04-28 (was previously `marketing_landing` / `signup` only). Treat `hard_rules` as MUSTs; `soft_guidance` as defaults that can be overridden by user request.
+- `generation_constraints` — `{ hard_rules, soft_guidance } | null`. When adapting the recipe, honor applicable requirements within the user's brief and the project's system.
 
 ### Inspiration metadata (deep-fetch only)
 - `inspiration_metadata` — mirror of TEXT[] tags + `standout_qualities` + `not_recommended_for`. Use `standout_qualities` to power the "why_it_works" narrative shown to the user; respect `not_recommended_for` to filter out before showing.
@@ -113,15 +122,15 @@ When the future `inspiration_parts` entity ships, it will carry just the part ra
 ### Prose (deep-fetch only)
 - `description` — 2-4 sentences, neutral. **The list response truncates this** — re-read from deep-fetch when you need the full text.
 - `why_it_works` — 2-4 sentences, UX insight. Use this directly in the variant card shown to the user (after light editing).
-- `generation_prompt` — a ready-to-use prompt seed for generation. Backfilled across all 11 page_types as of 2026-04-28 (was previously `marketing_landing` / `signup` only). Shape: 2-4 sentences naming the page's structural posture, the load-bearing element, the risk taken vs. a generic version, and what NOT to copy. Use it as the base instruction; layer the user's design system on top.
+- `generation_prompt` — optional recipe describing the composition, the load-bearing element and considerations for adapting it. Use the relevant parts within the user's brief and design system.
 - `use_when` — 1-3 sentences of prose describing the situational call: when this specific reference is the right pick over its siblings in the same `(page_type, mood, style_family)` triad. Available in both list response (truncated to ~120 chars) and deep-fetch (full text). Pair this with `why_it_works` when answering the Distinctiveness Gate's Q4 ("named reference, not adjective") and Q5 ("user's brief, applied") — `use_when` gives prose-shaped material for prose-shaped questions.
 - `notes` — additional hints.
 
-## Known issues
+## Preview and live capture
 
-- 143 source JSONs failed validation and are NOT in the table. The MCP will not return them — don't expect `inspiration_pages` to cover every land-book screenshot.
-- 2 broken images logged at the source: `landing/joby-aviation-...4c4a6dd5.jpg`, `portfolio/out-of-the-valley-...affinity.jpg`. If `screenshot_path` returns a 404, fall back to a text-only variant card.
-- `screenshot_path` is local at the MCP-server side until Supabase Storage public URLs land — treat the field as "may be unavailable in the response payload entirely".
+Use recommendation `media.preview_status`: `server_local` and `missing` use text. The server marks malformed or unsupported locations as `missing`. An `unverified` `preview_url` may be displayed as available after the client successfully loads it as an image. If the load fails or cannot be verified, show the description and relevant composition instead. With a legacy response, apply these same rules to `screenshot_path`.
+
+Use an explicitly validated `media.source_url` or a separately identified and authorized page for live reference capture. The current catalog has no verified source URL field, so recommendation `media.source_url` is null. `media.source_url_guess` preserves the separate legacy hint. A preview image URL represents media, while a verified source URL represents a page that can be navigated.
 
 ## Future extensions (KB-EXTENSION)
 

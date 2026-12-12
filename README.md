@@ -10,7 +10,7 @@ Built for indie founders, frontend developers and designers who code. Works with
 
 ## How it works
 
-Start with your brief and any existing brand assets or project tokens. For a new direction, Design Builder proposes candidates and renders an HTML preview so you can choose visually. Once the foundation is in place, page and screen specifications capture the layout, content and interactions before implementation.
+Start with your brief and any existing brand assets or project tokens. For a new direction, Design Builder proposes candidates and renders an HTML preview so you can choose visually. A concise brief and direction can start a page or screen without the full setup interview. Page and screen specifications capture the layout, content and interactions before implementation.
 
 The design checks cover typography, color, spacing, motion, accessibility and recurring generic UI patterns. Existing project decisions carry through the workflow. A small fix or review can start directly from the code without a new design interview.
 
@@ -77,13 +77,13 @@ The `$` prefix selects a skill in Codex; it is not a terminal command. Both agen
 
 `start` is an alias for `setup`. Build accepts a single target, all specifications or a pattern. Use `improve --restructure` when a section needs a different composition.
 
-For a new web page, follow `setup → design_page → build → review`. For an existing interface, start with `improve` or `review`.
+For a quick new web page, use a brief and direction, then `design_page → build → review`; choose `setup` for a full foundation. Existing products start from their real interface, components and tokens; `improve` preserves that identity and applies scoped changes. Web dashboards and settings remain web. Available browser checks after build/improve cover 375px and 1440px, keyboard and the primary action; unavailable checks are stated explicitly.
 
 ## Design references
 
 The bundled knowledge includes palettes, font pairings, styles, UX guidance, stack-specific advice and iOS Human Interface Guidelines. When the hosted design library is available, the plugin can also retrieve curated page references and animation recipes.
 
-The plugin works with project tokens and bundled data when the hosted library is unavailable. Remote references are then unavailable, and generated alternatives are identified as such.
+The plugin works with project tokens and bundled data when the hosted library is unavailable. Remote references are then unavailable, and generated alternatives are identified as such. Web reference recommendations keep purpose and hard constraints, rank preferences and avoid repeated compositions; exact list/get/facets remain compatible. Partial analogues and incomplete searches are labelled. Relative server screenshot paths and guessed source URLs do not imply an available preview; text-only cards remain usable.
 
 ## Review an existing interface
 

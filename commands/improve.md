@@ -1,5 +1,5 @@
 ---
-description: Improve an existing design — light audit + apply concrete fixes to user code or Figma. Does not write to design/.
+description: Improve an existing design — light audit + apply concrete fixes to user code or Figma. Preserves the foundation; optional verification screenshots/cache go under design/.
 argument-hint: "[target — file path, directory, Figma URL, or 'screenshots'] [--restructure]"
 ---
 
@@ -14,12 +14,13 @@ Two modes — pick based on the argument:
 - **Default (mechanical mode).** Specific, scope-limited fixes: token swaps, anti-pattern removal, contrast bumps, motion-property fixes, accessibility-fixable subset. Composition is preserved.
 - **`--restructure` mode.** Composition rebuild for one or more weak sections — replaces a generic section with one anchored on a fresh inspiration_pages reference filtered by `good_for_stage`. Use when an audit's creative P1 recommendation is "thread X through" / "rebuild Y as Z" / "section feels generic". DO NOT use mechanical mode for these — the documented v2.0 failure is gluing decorative fragments onto a generic section instead of rebuilding it.
 
-Activate the `design` skill (`skills/design/SKILL.md`).
+Activate the `design` skill (`skills/design/SKILL.md`) and follow [product context](../skills/design/references/product-context.md): inspect the real product/system, preserve its identity, and capture an available browser baseline before changes.
 
 ## Phase 1 — Resolve target
 
 Parse the argument:
 - File path or directory (e.g. `src/pages/landing.tsx`, `src/components/`) — read with `Read` / `Glob` + `Read`.
+- Product route (HTTP(S) URL) — inspect the supplied route in the browser when available and identify the corresponding project files before editing.
 - Figma URL (`figma.com/design/...?node-id=...`) — call `mcp__plugin_figma_figma__get_design_context` and `get_screenshot`.
 - `screenshots` (literal) — list `design/screenshots/`, treat the latest screenshots as the target.
 - `--restructure` flag — if present, jump to the `--restructure` branch in Phase 2 instead of the mechanical-fix branch.
@@ -27,7 +28,7 @@ Parse the argument:
 
 If no argument: ask the user what to improve. Don't scan the whole repo by default — too noisy.
 
-Read `design/design-system.md`, `design/style-guide.md`, and `design/content-library.md` if they exist. Fixes must use tokens from `design-system.md`; a11y findings reference rules from `style-guide.md`; voice & tone deviations reference principles from `content-library.md`. Do not invent new tokens unless explicitly requested.
+Read `design/design-system.md`, `design/style-guide.md`, and `design/content-library.md` if they exist. Inspect actual project tokens/components and neighbouring screens even when these files are absent. Fixes must reuse the existing system; a11y findings reference rules from `style-guide.md`; voice & tone deviations reference principles from `content-library.md`. Do not invent new tokens unless explicitly requested.
 
 **Mode selection heuristic.** If the user invoked `/improve` after a `/review` that flagged composition / distinctiveness / "section feels generic" / "thread X through" issues — default to suggesting `--restructure` for those specific sections. If user invoked `/improve` on a fresh design (no prior review) — default to mechanical mode. When ambiguous, ask: "Mechanical patches (tokens, anti-patterns, a11y) or restructure (rebuild a section from a fresh reference)?"
 
@@ -53,22 +54,15 @@ Walk the target through these dimensions and capture concrete fixable items only
 
 Different shape entirely. You're rebuilding one or more weak sections from a fresh reference, not patching them.
 
-1. **Identify target sections.** Either user named them ("rebuild StatsBand and FinalCTA") or you infer from the prior `/review` report's creative P1 items. List them explicitly and confirm with user.
-2. **Per-section anchor resolution.** For each target section, map to a `good_for_stage` value and call `mcp__designlib__list_inspiration_pages(good_for_stage=<stage>, mood=<from design-system.md>, appearance=<from design-system.md>, limit=2)`. Deep-fetch the top result via `get_inspiration_page(page_id=<id>)`.
+1. **Identify target sections.** Either user named them ("rebuild StatsBand and FinalCTA") or you infer from the prior `/review` report's creative P1 items. List them explicitly; use the already authorized scope, asking only if consequential scope/direction remains unresolved.
+2. **Per-section anchor resolution.** For web, map each target section to an available `good_for_stage`; call `get_design_reference(type='page', filters={platform:'web', good_for_stage:<stage>, hard_constraints:{appearance:<required theme>}, preferences:{mood:<system mood>, industry:<brief industry>}}, limit=3)` with applicable values only. Choose by relevance and composition or interaction diversity. Use the detail tool that corresponds to the chosen catalog source. Label partial analogues and keep the project requirements. If a web stage is unavailable, continue with project-context or local guidance and disclose the gap. For native, use neighboring screens and the native reference path in `/design_screen`.
 
-   **Optional live capture.** If the deep-fetched record has a `url` field, capture it via `playwright-cli` (skill: `skills/playwright-cli/SKILL.md`) so the rebuild plan can reference real pixels rather than only metadata. Cache to `design/.cache/inspiration/<page_id>.png` (gitignored) and reuse on subsequent invocations. Cap one capture per anchor; skip silently if `playwright-cli` is unavailable — the metadata alone is still enough to plan the rebuild.
+   **Optional media/live capture.** Follow `inspiration_pages.md` media contract. `url_guess` / `media.source_url_guess` is unconfirmed: never automatically open, verify or capture it. A relative `screenshot_path` is server-local and text-only. An absolute HTTP(S) preview candidate is unverified until a browser actually loads it; a failure falls back to text-only. Capture a live anchor only from an explicit confirmed `media.source_url`, or a page separately identified/authorized by the user. Never use the nonexistent `inspiration_page.url` field. If an eligible URL and browser are available, load the `playwright-cli` skill, capture at 1440×900 to `design/.cache/inspiration/<page_id>.png`, cap one capture per anchor, and close the session. If unavailable, state that the plan uses text metadata rather than observed pixels.
 
-   ```bash
-   mkdir -p design/.cache/inspiration
-   npx @playwright/cli -s=inspo open <inspiration_page.url> --browser=chrome
-   npx @playwright/cli -s=inspo resize 1440 900
-   npx @playwright/cli -s=inspo screenshot --filename=design/.cache/inspiration/<page_id>.png
-   npx @playwright/cli -s=inspo close
-   ```
-3. **Constraint check against `design/design-system.md`.** The fresh anchor must respect the system's palette / typography / token rules. If it conflicts (e.g. anchor uses gradients but system bans them), surface the conflict and offer: (a) pick the next anchor, (b) accept the conflict and document, (c) abort the section.
-4. **Plan the rebuild.** State for each target section: old composition → new composition (concrete language: "left-aligned 3-column stats" → "off-grid stats with diagonal connecting hairlines, anchor on `page_xyz`"). NEVER plan as decorative addition to the existing composition — that's the documented v2.0 failure where decorative fragments got glued onto generic sections.
-4a. **Animation lookup on rebuilt sections (gated).** If the rebuilt section is `hero_section` (always candidate), `cta_band` at `MOTION_INTENSITY >= 7`, or `feature_blocks` at `MOTION_INTENSITY >= 8` — AND the project is React — resolve via `mcp__designlib__list_animations`, deep-fetch via `mcp__designlib__get_animation`, extract TSX from `prompt_text`, write to `src/components/animations/`, import into the rebuilt section. Cap at max 2 animation surfaces across the whole `--restructure` invocation, even across multiple sections. Before import, check that the animation library (`framer-motion`, `gsap`, etc.) is in `package.json`; if not, surface a `Risks taken & gaps` note rather than silently assuming it's installed.
-5. **Distinctiveness Gate runs HARD on the rebuild plan**, not on the current code. If the new composition fails Q1/Q4/Q7, pick a different anchor before proceeding. The Q7 escape-hatch: if Q7 is the only failing question, vendor one animation surface from the catalog (step 4a) to satisfy it before re-running the gate.
+3. **Constraint check against `design/design-system.md`.** The fresh anchor must respect the system's palette / typography / token rules. If it conflicts (e.g. anchor uses gradients but system bans them), retain the project constraint and choose a compliant anchor or transfer only the useful composition. Do not silently relax a hard requirement.
+4. **Plan the rebuild.** Consider meaningfully different approaches on the same real content when the problem is structural; explain the user task each supports. Choose when design judgment is delegated, otherwise resolve the direction before applying. State for each target section: old composition → new composition (concrete language: "left-aligned 3-column stats" → "off-grid stats with diagonal connecting hairlines, anchor on `page_xyz`"). NEVER plan as decorative addition to the existing composition — that's the documented v2.0 failure where decorative fragments got glued onto generic sections.
+5. **Distinctiveness Gate runs HARD on the rebuild plan**, not on the current code. If the new composition fails Q1/Q4/Q7, pick a different anchor before proceeding. Q7 must identify a load-bearing decision tied to the user task, content or product identity. Adding a decorative animation never repairs a failed Q7; revise the composition/interaction or disclose the gap. Reduced-motion use must retain the task and identity.
+6. **Optional motion planning.** For a React rebuild with a brief-supported motion need, use `get_design_reference(type='animation')` for the hero, a CTA band at `MOTION_INTENSITY >= 7` or feature blocks at `MOTION_INTENSITY >= 8`. Record up to two selected surfaces across the run after the composition passes the gate. Check required libraries in `package.json` before including an animation in the implementation plan.
 
 ## Phase 3 — Plan fixes
 
@@ -83,10 +77,10 @@ Found <N> fixable items. Plan:
 2. ...
 N. ...
 
-Apply all? (yes / pick / skip)
+Scope: <already authorized fixes; unresolved choices if any>
 ```
 
-Wait for confirmation. If "pick", let the user select indices (e.g. "1, 3, 5-7").
+Apply routine reversible fixes already authorized by the request. Ask only for an unresolved consequential choice or scope expansion, with the concrete options ready to review.
 
 ### `--restructure` mode
 
@@ -105,16 +99,16 @@ Restructure plan:
 § <next section>
   ...
 
-Proceed all? (yes / pick / skip)
+Direction: <chosen with reason when delegated; otherwise unresolved options>
 ```
 
-Wait for confirmation. If user rejects an anchor, offer the next one from the list query.
+Proceed within the authorized scope once the direction is resolved. If the user rejects an anchor, offer another relevant composition; do not add a routine confirmation gate.
 
 ## Phase 4 — Apply
 
 ### Mechanical mode
 
-For each approved fix:
+For each authorized fix:
 - File-based: use `Edit` with exact `old_string` / `new_string`. Confirm read of the file first if not already read.
 - Figma-based: load `skills/figma-use/SKILL.md` and inspect the available write tool. Apply changes when the user requested editing that Figma file and access permits it; otherwise produce a concrete patch description with the access limitation.
 
@@ -122,9 +116,10 @@ After each fix is applied, briefly note "✓ <file:line> — <what changed>".
 
 ### `--restructure` mode
 
-For each approved section:
+For each authorized section:
 - Read the target file fully if not already read.
 - Replace the section's composition with the new one (use `Edit` for surgical replacements; use `Write` only if the entire file is being rewritten).
+- For selected catalog motion with available dependencies, fetch `get_animation(animation_id=...)`, take the first TSX recipe from `prompt_text` and vendor it under the project's animation components path when needed.
 - Apply system tokens (no raw hex, no hardcoded font names — same constraints as `/build`).
 - Note "✓ <file> § <section> — rebuilt from anchor <id>".
 - After all sections done, run the layout-distinctiveness check in `skills/design/references/distinctiveness-gate.md` against the modified page. If the page still reads as default linear posture, the rebuild was insufficient — flag it.
@@ -132,9 +127,10 @@ For each approved section:
 ## Phase 5 — Verify
 
 After all fixes applied:
-- Re-read affected files.
+- Re-read affected files. Run all six Layer 2 filters: Direction, Dials, Aesthetics, Anti-Patterns, Distinctiveness Gate (appropriate scoped mode), Output Rules.
+- Follow `product-context.md` browser verification: compare before/after at 375px and 1440px, inspect long text/overflow, keyboard and primary action. Report observations or exact unavailable checks, never an assumed visual pass.
 - Run the project's relevant build, lint or test commands when available. Report actual results and any unavailable checks; do not substitute visual inspection of source for an executed check.
-- Run `node "$DESIGN_BUILDER_ROOT/skills/design/scripts/detect-antipatterns.mjs" --fast <project_root>` if the file scope is web → confirm the anti-pattern count dropped.
+- Run `node "$DESIGN_BUILDER_ROOT/skills/design/scripts/detect-antipatterns.mjs" --fast <project_root>` if the file scope is web → compare the actual count against baseline and report unchanged/increased counts honestly; do not assume every scoped fix changes this detector.
 
 ## Phase 6 — Next-step block
 
@@ -147,6 +143,6 @@ End with a `Next:` block:
 - **Producing a P0-P3 report.** That's `/review`. You produce mechanical fixes.
 - **Editing files you didn't read first.** `Edit` will fail; even if it works, you might miss surrounding context.
 - **Inventing tokens.** Use `design/design-system.md` tokens; if a fix needs a token that doesn't exist, flag it as a residual ("propose adding `--color-warning` to system, then return to apply").
-- **Touching Figma via `use_figma`.** Out of scope for v2.0 (see spec §6 open-question 4).
+- **Writing Figma without the prerequisite.** Load `skills/figma-use/SKILL.md` before any authorized Figma write and respect the available file access.
 - **Treating a creative P1 audit item as a mechanical fix.** "Thread X through" / "make Y feel like Z" / "section reads as generic" require `--restructure`, not decorative patches. The documented v2.0 failure: gluing zigzag fragments + corner dots onto generic sections after an audit asked to rebuild them. If you find yourself adding decorative SVG elements without changing the section's composition, you are in the wrong mode — stop and propose `--restructure`.
-- **Auto-vending an animation in mechanical mode.** Phase 2 item 7 is a residual flag, not a fix. Vendoring `mcp__designlib__list_animations` output into existing user code without rebuild context = same v2.0 anti-pattern as decorative SVG gluing. Animation vendoring belongs in `--restructure` Phase 2 step 4a or in `/design-builder:build`, never in mechanical-mode `Edit`s.
+- **Auto-vending an animation in mechanical mode.** Phase 2 item 7 flags a residual. Apply chosen catalog motion only as part of the authorized restructure or build.

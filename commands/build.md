@@ -29,9 +29,11 @@ If 0 spec files resolved: stop with:
 
 If exactly 1 spec: single-spec mode. If N > 1: batch mode (Phase 4 batch behavior).
 
-## Phase 2 — Stack & system check (BLOCKING)
+## Phase 2 — Stack & system check
 
-Read in order:
+Follow [product context](../skills/design/references/product-context.md). Inspect the actual stack, components/tokens and adjacent screens. For existing routes, capture a browser baseline when runnable; preserve project identity and existing conventions.
+
+Read available files in order (missing files are not an error):
 1. `design/.cache/stack.json` (Phase 0.5 of `/setup`).
 2. `design/design-system.md` (`## Stack` section if `.cache/stack.json` is missing — fallback for migrated v2.0 projects, but log a warning that stack.json was missing).
 3. `design/style-guide.md` (tokens, contrast rules, motion rules, anti-patterns full prose).
@@ -39,7 +41,7 @@ Read in order:
 
 If `stack.json` says `project_initialized: false`, inspect actual project files: the cache may be stale. If initialization is still needed, follow the safe scaffolding rules in setup Phase 0.4 and continue the authorized build.
 
-If foundation files are missing, use the supplied spec, project tokens and brief where sufficient. Create missing foundation artifacts through setup as needed; ask only for unresolved consequential choices, then continue the requested build.
+If foundation files are missing, use the supplied spec, project tokens and brief where sufficient. Missing foundation files do not force setup: record provisional token/direction decisions in the spec and reuse actual project tokens; ask only for unresolved consequential choices, then continue the requested build.
 
 ## Phase 3 — Per-spec build (loop)
 
@@ -84,7 +86,7 @@ Determine output path from `stack.json`:
 | SwiftUI | `Sources/Views/<Slug>View.swift` (or project-specific) |
 | Static HTML | `<slug>.html` + `<slug>.css` (in repo root unless project structure suggests otherwise) |
 
-If the path convention is unclear (e.g. user has a custom Next.js setup with non-standard `app/` location): **ask before writing**, do not invent paths.
+If the path convention is unclear, inspect routing and adjacent source files first. Ask only if a consequential ambiguity remains; do not invent paths.
 
 Generate the actual code:
 - Walk the spec's `## Sections` in order. For each section, render the composition / elements / slot fills.
@@ -94,9 +96,11 @@ Generate the actual code:
 
 ### 3.4 Apply tokens (mandatory)
 
-Cross-check that all generated tokens reference `tokens.css` (web) or theme types (iOS). If a token reference results in a contrast pair that fails `style-guide.md` Section 1's table (the ❌ rows): swap to a passing pair (e.g. replace `--ink-muted` with `--ink-muted-strong` for nav text). Document the swap in Risks block.
+Cross-check that all generated tokens reference the actual project token asset (`tokens.css` or equivalent on web, theme types on iOS). When no token asset exists, create the minimal asset from the spec's documented direction/token mappings and import it through the stack's normal entry point; this does not require full setup or duplicate an existing system. If a token reference results in a contrast pair that fails `style-guide.md` Section 1's table (the ❌ rows): swap to a passing pair (e.g. replace `--ink-muted` with `--ink-muted-strong` for nav text). Document the swap in Risks block.
 
 ### 3.5 Apply touch targets and motion durations
+
+If style-guide/content-library files are absent, apply project conventions and the platform accessibility/motion guidance, using the spec's documented decisions. Compute actual contrast for the selected token pairs; do not reference a nonexistent contrast table or content template. Record unverified assumptions in Risks.
 
 - Touch targets: every interactive element gets the platform minimum from `style-guide.md ## Touch targets` (44×44 web mobile, 44×44pt iOS, etc.).
 - Motion durations: every transition/animation duration is one of the allowed scale values from `style-guide.md ## Motion rules`. No custom durations.
@@ -148,12 +152,16 @@ When N > 1:
 | Tailwind v3 | Tokens go in `tailwind.config.js` `theme.extend`. `tokens.css` augments with CSS custom properties. |
 | Static HTML | One `<slug>.html` (full document, no bundler) + one `<slug>.css`. No JS framework imports. |
 
-## Phase 6 — Next-step block
+## Phase 6 — Verify the implementation
+
+Run relevant project build/lint/tests and the available browser verification from `product-context.md`: inspect 375px and 1440px, long text/overflow, keyboard and the primary action. Compare the baseline for existing interfaces. Record commands and observed outcomes; when blocked, list exact unperformed checks and an actionable dev command/access requirement. Do not defer available checks to the user or claim visual success from source alone.
+
+## Phase 7 — Next-step block
 
 Pick variant matching state:
 
-- Single, clean: "✓ Generated `<paths>`. **Next:** open the dev server, click through, then `/design-builder:review <slug>`."
-- Batch, clean: "✓ Generated <N>/<N> specs cleanly. **Next:** dev server + click-through. `/design-builder:review` on one of them as a sanity check."
+- Single, clean: "✓ Generated `<paths>`. **Next:** `/design-builder:review <slug>` for an independent design audit; see verification results and any remaining checks above."
+- Batch, clean: "✓ Generated <N>/<N> specs cleanly. **Next:** `/design-builder:review` on key pages; see executed verification and any unavailable checks above."
 - With Risks: "✓ Generated with caveats (see Risks block above). **Next:** address them, or rerun the affected spec via `/design-builder:design_<page|screen> <name>` if the spec itself needs reshaping."
 - Spec malformed (single-spec abort): "✗ Spec malformed: `<error>`. Fix the spec at `<path>` or regenerate via `/design-builder:design_<page|screen> <name>`."
 

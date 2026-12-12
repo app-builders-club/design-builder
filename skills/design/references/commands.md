@@ -9,13 +9,16 @@ The plugin ships six user-facing commands plus one alias. Short forms used in fl
 | `/design-builder:design_page <name>` | Generate a design spec for a web page (markdown) | `design/pages/<name>.md` |
 | `/design-builder:design_screen <name>` | Generate a design spec for an app screen (markdown) | `design/screens/<name>.md` |
 | `/design-builder:build [target]` | Generate code from a spec (one / batch / glob) | Source files at stack-appropriate paths (e.g. `app/<name>/page.tsx`, `Sources/Views/<Name>View.swift`) |
-| `/design-builder:improve [target]` | Light audit + apply concrete mechanical or restructure fixes | Patches to user files via Edit; no writes to `design/` |
+| `/design-builder:improve [target]` | Light audit + apply concrete mechanical or restructure fixes | Patches to user files via Edit; optional verification screenshots/cache, no foundation rewrite |
 | `/design-builder:review [target]` | Strict design critique (P0-P3) by the design-auditor sub-agent | `design/reviews/review-YYYY-MM-DD-HHMM.md` |
 
 ## Typical flows
 
-**Brand-new project:**
+**Brand-new project (full foundation):**
 `/setup` → `/design_page landing` → review the spec → `/design_page pricing` → review → ... → `/build all` → `/review` on key pages
+
+**Quick start:**
+Brief → direction → `/design_page <name>` or `/design_screen <name>` → `/build <name>`. Missing foundation files do not block the scoped spec. Ordinary-language implementation requests continue through these stages when authorized.
 
 **Existing project, single new page:**
 `/design_page <name>` → review spec → `/build <name>` → `/review <name>`

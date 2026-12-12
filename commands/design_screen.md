@@ -25,26 +25,19 @@ The user's argument names the screen — e.g. `onboarding`, `home`, `profile`, `
 
 Off-list → ask user to pick the closest or generate freely.
 
-## Phase 1 — System check (BLOCKING)
+## Phase 1 — Project context and system check
 
-Same as `/design_page` Phase 1 — read `design-system.md`, `style-guide.md`, `content-library.md`, `.cache/interview.json`. Block on any missing.
+Follow [product context](../skills/design/references/product-context.md) and `/design_page` Phase 1: read available system files, actual native tokens/components and adjacent screens. Missing foundation files do not block a scoped brief/spec; label provisional decisions. Full setup remains optional.
 
 Confirm stack is iOS-compatible (`stack.target == "ios"` or `cross`). If stack is web-only: redirect to `/design_page` and stop.
 
 ## Phase 2 — Documentation check
 
-Same as `/design_page` Phase 2 — single free-form ask. Use docs as input, never paraphrase.
+Same as `/design_page` Phase 2 — reuse supplied documentation; ask only for missing material input.
 
-## Phase 2b — Content interview (only if no docs)
+## Phase 2b — Scoped native brief
 
-Same questions as `/design_page` Phase 2b plus one screen-specific addition (Q5):
-1. (same as design_page Q1) — main user task on this screen.
-2. (same as design_page Q2) — key elements/sections.
-3. (same as design_page Q3) — edge cases.
-4. (same as design_page Q4) — animation intensity override.
-5. **NEW:** "How does the user reach this screen and how do they leave? (`tab switch` / `push from <parent>` / `modal present` / `sheet (detents: <list>)` / `crossfade`)" — captured for `## Navigation context`.
-
-Capture to `design/.cache/screen-<slug>-interview.json` (same JSON shape as page interview, plus `navigation_context` field).
+Use `/design_page` Phase 2b: resolve only missing essentials and select a direction. Also resolve how the screen is entered and left (tab, push, modal, sheet/detents); infer standard native navigation from context and label assumptions when safe. Capture `navigation_context` alongside purpose/content/states in `design/.cache/screen-<slug>-interview.json` if useful. No mandatory full interview.
 
 ## Phase 3 — Reference resolution
 
@@ -52,11 +45,11 @@ inspiration_pages is **web-only** — do not query it. Use:
 
 ### 3.1 Map argument → reference type
 
-For the screen_type vocab above, route to `landing_patterns` filtered by `app_screen` category. If `landing_patterns` returns nothing: fall back to free generation from the design system + iOS HIG references in `references/ios/`.
+For these native screen types, start with the existing product's navigation and component patterns. A relevant landing pattern can inform a specific structure if the tool is available. Use local native guidance and iOS HIG when there is no suitable pattern.
 
 ### 3.2 Build filters
 
-Call `get_design_reference(type='landing_pattern', filters={category='app_screen', screen_type, mood}, limit=3)`. Singular filters as always.
+Resolve via `get_design_reference(type='landing_pattern', filters={platform:'ios', keyword:<relevant structural term>}, limit=3)` when a remote pattern would help. Check the live schema. Existing DesignLib servers support `keyword` and `cta_placement` for this entity.
 
 ### 3.3 Present cards
 
@@ -64,11 +57,11 @@ Same card format as `/design_page` Phase 3.5, but `source` line shows `landing_p
 
 ### 3.4 Deep-fetch picked reference
 
-`mcp__designlib__get_landing_pattern(landing_pattern_id=picked.id)`.
+For a catalog pick, call `get_landing_pattern(pattern_id=picked.id)`. For a local pick, cite the applicable project or HIG guidance.
 
 ### 3.5 Per-section anchor resolution
 
-If the screen has internal sections (e.g. onboarding has multiple steps; settings has grouped lists), repeat the per-section anchor pattern using `landing_patterns` filtered by `good_for_stage` analogues for app screens. If no per-section data available, proceed with page-level anchor only (note this in Risks).
+For sections such as onboarding steps or settings groups, use relevant native components and navigation patterns. Use an additional remote keyword query only when a specific unresolved composition benefits from it.
 
 ### 3.6 Animation lookup
 
@@ -76,9 +69,9 @@ Animation catalog is React-only. For SwiftUI / native iOS — DO NOT call the an
 
 ## Phase 4 — Spec generation
 
-Write `design/screens/<slug>.md` in the format defined by [`skills/design/references/screen-spec-format.md`](../skills/design/references/screen-spec-format.md). Sections 1-9 from page-spec-format.md plus the iOS-specific 4a (Navigation context), 4b (Gestures), 4c (Safe areas).
+Draft the spec in the format defined by [`skills/design/references/screen-spec-format.md`](../skills/design/references/screen-spec-format.md). Include the page spec sections and the iOS-specific 4a (Navigation context), 4b (Gestures), 4c (Safe areas).
 
-For 4a: from Phase 2b Q5 (or supplied docs).
+For 4a: from the scoped navigation brief or supplied docs.
 For 4b: derive from screen_type — feeds get pull-to-refresh, lists get swipe-to-action, detail views get swipe-back, modals/sheets get swipe-to-dismiss; defaults are always called out as `Standard navigation gestures only` if nothing custom.
 For 4c: from `style-guide.md ## Platform constraints` iOS block.
 
@@ -86,7 +79,7 @@ If the slug already exists: ask before overwriting (same as `/design_page`).
 
 ## Phase 5 — Final gate
 
-Same as `/design_page` Phase 5 — four options. The Figma offer in option (1) is platform-aware: for iOS specs, the Figma frames generated would be at iPhone artboard sizes.
+Run all six Layer 2 filters, including Distinctiveness Gate with one retry, and write `design/screens/<slug>.md`. Then follow the same four options as `/design_page` Phase 5. Use iPhone artboard sizes if the user requests Figma frames for an iOS spec.
 
 ## Failure modes to avoid
 

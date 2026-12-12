@@ -25,10 +25,12 @@ source_inspiration: <comma-separated inspiration_page IDs from picks>
 One paragraph (2-4 sentences). Either lifted from supplied documentation (Phase 2 docs path) or composed from Phase 2b interview Q1.
 
 ### 3. `## Reference anchor`
-- `Primary:` `<inspiration_page id> — <title> — <screenshot_url>`
+- `Primary:` `<reference id/source> — <title> — <observed preview or explicit unverified/server-local/missing media status>`
 - `Per-section anchors:` bullet list mapping each section in `## Sections` to the `inspiration_page` id that informed it. Format per line: `- <section name> ← <id>`.
 - `why_it_works (lifted):` triple-quoted block, verbatim from `inspiration_page.why_it_works` of the primary anchor.
 - `generation_prompt (lifted):` triple-quoted block, verbatim from the primary anchor.
+
+When no catalogue anchor is available, retain these fields with explicit project-context/local fallback provenance and `not available` for lifted text; never invent a reference or quotation. Label partial analogues, hard mismatches and incomplete search. Missing foundation files use provisional direction/token mappings in the existing sections and Risks; no format/schema change is required. Relative screenshot_path is server-local; url_guess is unconfirmed and must not be presented as a verified source or available preview.
 
 ### 4. `## Layout posture`
 One sentence describing the page's layout sequence (e.g. `hero → asymmetric-feature-grid → testimonial-strip → pricing → footer`).
@@ -53,7 +55,7 @@ If a section has no animation, write `- **Animation:** none` (do not omit the li
 If a section needs no special states beyond the design-system defaults, write `- **States:** default per style-guide.md`.
 
 ### 6. `## Edge cases`
-Bullet list, one per relevant edge case (drawn from Phase 2b Q3 if interview, or invented from common cases if docs):
+Bullet list, one per relevant edge case derived from the product or scoped brief:
 - `Empty state: <reference to content-library.md pattern + page-specific instantiation>`
 - `Error state: <…>`
 - `Loading state: <skeleton structure if non-default>`

@@ -9,29 +9,28 @@ Read [host compatibility](../references/host-compatibility.md) before executing 
 
 You produce a **design specification** (markdown) for a web page. The spec lands in `design/pages/<name>.md`. You do NOT emit code — that's `/design-builder:build`'s job. Activate the `design` skill (`skills/design/SKILL.md`).
 
+Read [product context](../skills/design/references/product-context.md) and follow the existing-product or quick-start route.
+
 The user's argument names the page — e.g. `landing`, `pricing`, `about`, `signup`. Map natural language to a `page_type` value from the 11 valid `inspiration_pages` page_types (`marketing_landing`, `pricing`, `signup`, `about`, `blog_index`, `blog_post`, `portfolio`, `ecommerce_home`, `product_listing`, `product_page`, `careers`).
 
-## Phase 1 — System check (BLOCKING)
+## Phase 1 — Project context and system check
 
 Read these three files from `design/`:
 - `design/design-system.md`
 - `design/style-guide.md`
 - `design/content-library.md`
 
-If **any** of the three is missing → stop. Single message:
-> "Missing foundation files. Run `/design-builder:setup` first — it produces the three files this command depends on."
-
-If all three exist: read them fully. Capture for use later in this run:
+Read available files fully and inspect actual project tokens, components and adjacent pages. Missing foundation files do not require setup: use the brief and project context, recording provisional decisions/gaps in the spec. Offer full `/design-builder:setup` only when a full foundation is wanted. Capture for use later in this run:
 - Stack (from `design-system.md ## Stack`).
 - Palette role mappings, typography, motion dial, anti-pattern bans (from `design-system.md`).
 - Contrast rules, touch targets, platform constraints (from `style-guide.md`).
 - Voice & tone principles, state patterns (from `content-library.md`).
 
-Also read `design/.cache/interview.json` for dial values (DENSITY, MOTION_INTENSITY, VARIANCE).
+Also read `design/.cache/interview.json` when present for dial values (DENSITY, MOTION_INTENSITY, VARIANCE). Otherwise infer conservative values from the project/brief and label assumptions.
 
 ## Phase 2 — Documentation check
 
-One free-form question to the user:
+Reuse documentation already supplied. If the brief is sufficient, skip both this question and Phase 2b. Ask only for missing material input:
 
 > "Got documentation / PRD / brief for this page? (paste / file path / Figma URL / Notion URL / nothing)"
 
@@ -45,25 +44,11 @@ Branch on the response:
 
 If documentation was supplied: **do NOT paraphrase it back to the user**. Use it as input. Skip Phase 2b entirely.
 
-## Phase 2b — Content interview (only if no docs)
+## Phase 2b — Scoped brief (only missing essentials)
 
-One question per message, in order:
+Resolve platform, audience/main task, mandatory content and hard constraints. Reuse known answers; ask a short bundled question only when needed. Derive common edge cases and conservative motion defaults rather than requiring a full interview. Select a brief-supported direction (or offer meaningful alternatives when the user has not delegated it). Preserve supplied animation preferences and constraints.
 
-1. "What's this page in the product — what's the user's main task on it?"
-2. "Key elements / sections it must contain? (free-form list)"
-3. "Edge cases — what if the user is logged out / has no data / hits an error / has slow connection?"
-4. "Animations / micro-interactions for THIS page? (`none` / `minimal` / `CTA accents` / `hero motion` / `aggressive`) — overrides MOTION_INTENSITY for this page only"
-
-Capture all answers to `design/.cache/page-<slug>-interview.json` as JSON:
-```json
-{
-  "captured_at": "<YYYY-MM-DD HH:MM>",
-  "purpose": "...",
-  "key_elements": [...],
-  "edge_cases": "...",
-  "animation_intensity_override": "<one of the 5 options>"
-}
-```
+Capture available purpose, key_elements, edge_cases and animation_intensity_override in `design/.cache/page-<slug>-interview.json` if useful; absent cache is not a blocker.
 
 ## Phase 3 — Reference resolution
 
@@ -85,19 +70,19 @@ Use the shared Layer 1 resolver and Layer 2 filters from `skills/design/SKILL.md
 | "product detail", "product page" | `product_page` |
 | "careers", "jobs" | `careers` |
 
-Off-list requests (`dashboard`, `settings`, `wizard step`) → ask: "Not in the inspiration_pages set — switch to `/design-builder:design_screen`, or generate freely from your design system without a reference (less anchored)?".
+Off-list web requests (`dashboard`, `settings`, `wizard step`) stay in `design/pages/` and the existing web stack. Do not redirect them to native. Inspect neighbouring screens and states, seek a relevant section purpose where available, then use project-context/local fallback if no exact reference exists; disclose the catalogue gap.
 
 ### 3.2 Vocabulary check
 
-Mandatory before any list query. Call `mcp__designlib__list_inspiration_page_facets` once. Map the system's mood/direction language (from `design-system.md ## Direction`) to actual MCP facet values BEFORE building filters. Never invent facet values like `cinematic` or `nocturnal` — translate first.
+When MCP is available, before a catalogue query call `mcp__designlib__list_inspiration_page_facets` once. Map the system's mood/direction language (from `design-system.md ## Direction`) to actual MCP facet values BEFORE building filters. Never invent facet values like `cinematic` or `nocturnal` — translate first.
 
 ### 3.3 Structural axis check
 
-Read VARIANCE from `.cache/interview.json`. If `VARIANCE >= 7` OR `design-system.md ## Layout posture` exists, the filter MUST include a structural axis (`signature` like `off_grid`, `asymmetric`, `scroll_narrative`, OR `good_for_stage` matched to the page's anchor section). Mood-only filtering at high VARIANCE is the documented v2.0 failure mode.
+Read VARIANCE from `.cache/interview.json`. If `VARIANCE >= 7` OR `design-system.md ## Layout posture` exists, the selection MUST consider a structural axis (`signature` like `off_grid`, `asymmetric`, `scroll_narrative`, OR `good_for_stage` matched to the page's anchor section). Mood-only filtering at high VARIANCE is the documented v2.0 failure mode.
 
 ### 3.4 Build filters and fetch
 
-Call `get_design_reference(type='page', filters={page_type, mood, style_family, appearance, industry}, limit=3)`. Filters are SINGULAR; for multi-mood call multiple times and dedupe by `id`.
+Call `get_design_reference(type='page', filters={platform:'web', page_type, hard_constraints:{appearance}, preferences:{mood, industry, style_family}}, limit=3)` with only known, applicable values. Put a field in hard_constraints only when required by the project/brief; never put it in both objects. Omit unsupported page_type for off-list requests and use a relevant good_for_stage instead. The resolver capability-detects recommend_references and preserves exact-list/local fallback. Preferences rank rather than form a rigid AND; purpose and hard requirements never relax. Consider composition and interaction diversity, not id order or palette alone. Treat partial_matches only as labelled analogues; an incomplete pool is not proof the full catalogue has no match.
 
 ### 3.5 Present cards
 
@@ -107,28 +92,29 @@ For each result, render this reference card:
   Description: <description>
   Use when: <use_when>
   Why it works: <why_it_works if available; otherwise "deep-fetch will load this">
-  Screenshot: <screenshot_url if present, else "no screenshot available">
+  Media: <observed preview if loaded; otherwise unverified/server-local/missing, text-only>
+  Match: <match or partial analogue; mismatches and incomplete-pool caveat>
 ```
 
-Ask the user to pick one (by id or number) or say `more` / `different filters` / `skip references — generate from system only`.
+Use the media contract in `inspiration_pages.md`: url_guess is unconfirmed, relative screenshot_path is server-local, and an absolute HTTP(S) preview is only a candidate until observed loading. Text-only cards are valid. Ask for a direction choice if consequential and unresolved; when delegated, choose with a reason and continue.
 
 ### 3.6 Deep-fetch the picked reference
 
-`mcp__designlib__get_inspiration_page(page_id=picked.id)`. Capture: palette, typography, sections array, primary_cta, `generation_prompt`, `generation_constraints`, `use_when` (full text), interaction_cues, effects, inspiration_metadata.
+For an inspiration page, call `get_inspiration_page(page_id=picked.id)` to read its palette, typography, section structure, primary CTA and generation guidance. For a catalog landing pattern, call `get_landing_pattern(pattern_id=picked.id)`. Keep the original source label for local, project and partial analogues.
 
-### 3.7 Per-section anchor resolution (mandatory)
+### 3.7 Per-section anchor resolution
 
-For EACH section in `sections[]`:
-1. Map to `good_for_stage` (`hero_section` / `cta_band` / `feature_blocks` / `pricing_table` / `testimonials` / `form_design` / `data_display` / `footer_only` / `social_proof` / `faq`).
-2. Call `mcp__designlib__list_inspiration_pages(good_for_stage=<stage>, mood=<system primary mood>, appearance=<system>, limit=2)`.
-3. If results: deep-fetch top result, capture composition for that section.
-4. If no results: explicitly note "no per-section anchor available; falls back to page-level reference."
+For each planned section, identify the project evidence or reference that anchors its composition. For a section that needs more evidence:
+1. Map to a `good_for_stage` present in live facets, such as `hero_section`, `cta_band`, `feature_blocks`, `form_design`, `data_display` or `footer_only`. If a suitable facet is absent, reuse adjacent project patterns, local guidance or the page-level reference.
+2. Call `get_design_reference(type='page', filters={platform:'web', good_for_stage:<stage>, hard_constraints:{appearance:<required theme>}, preferences:{mood:<system primary mood>}}, limit=3)` using applicable values. Keep purpose and hard constraints; rank preferences.
+3. Choose a structurally useful match and capture the composition. Fetch detail using the tool for the chosen source. Partial analogues keep their mismatches visible.
+4. Record the source or gap in the spec.
 
 ### 3.8 Animation lookup (gated)
 
 Run animation lookup only if all of:
 1. Stack is React (`package.json` deps include `react`).
-2. At least one motion signal: `MOTION_INTENSITY >= 6` (from interview, possibly overridden by Phase 2b Q4) OR (`appearance=dark` AND `page_type ∈ {marketing_landing, portfolio, signup}`).
+2. At least one motion signal: `MOTION_INTENSITY >= 6` (from the system or brief) OR (`appearance=dark` AND `page_type ∈ {marketing_landing, portfolio, signup}`).
 
 For each candidate animation surface (max 2 per page):
 - Build filters (`category`, `complexity`, `style_tag`, `use_when`).
@@ -139,15 +125,15 @@ For each candidate animation surface (max 2 per page):
 
 ## Phase 4 — Spec generation
 
-Write `design/pages/<slug>.md` in the format defined by [`skills/design/references/page-spec-format.md`](../skills/design/references/page-spec-format.md). All 9 sections (Risks taken & gaps optional). Use:
+Draft the spec in the format defined by [`skills/design/references/page-spec-format.md`](../skills/design/references/page-spec-format.md). Use:
 
 - Title block: page name (Title Case from argument), today's date, picked inspiration_page IDs.
-- Purpose: from documentation OR Phase 2b Q1.
+- Purpose: from product context, supplied documentation or the scoped brief.
 - Reference anchor: primary id + per-section anchors from 3.7 + lifted prose triad.
 - Layout posture: from `design-system.md ## Layout posture` (if present), applied to this page's section sequence. Required when VARIANCE ≥ 7 — must include at least one of: off-grid asymmetric block, scroll-narrative pinned section, or section-order break.
-- Sections: per the template, with all six bullet points filled per section. Animation lines reference the catalog where applicable; tokens reference `tokens.css` variables.
-- Edge cases: drawn from `content-library.md ## UI states` patterns, instantiated for this page.
-- Components needed: stack-aware list from `.cache/stack.json`.
+- Sections: fill all six fields in the template. Reference existing tokens when present, or record proposed mappings for this surface.
+- Edge cases: adapt relevant project state patterns or specify states in the brief.
+- Components needed: reflect the actual or selected stack and reusable components.
 - Animations: from 3.8 results, listing `<descriptive name> — <animation.id>, library: <list>, surface: <section name>`.
 - Risks taken & gaps: include only if 3.7 had no anchor for some section, OR the page hit a Distinctiveness Gate concern that couldn't be fully addressed in the spec.
 
@@ -155,6 +141,8 @@ If the slug already exists at `design/pages/<slug>.md`: ask before overwriting:
 > "`design/pages/<slug>.md` already exists. (1) Overwrite (2) Save as `<slug>-v2.md` (3) Cancel?"
 
 ## Phase 5 — Final gate
+
+Run all six Layer 2 filters: Direction, Dials, Aesthetics, Anti-Patterns, Distinctiveness Gate (HARD-with-1-retry), Output Rules. Record unresolved gaps in the draft, then write `design/pages/<slug>.md`.
 
 After spec written, present 4 options:
 
@@ -168,15 +156,15 @@ After spec written, present 4 options:
 
 On (1): check whether `mcp__plugin_design-builder_figma__authenticate` is available. If yes, invoke the `design-builder:figma-use` skill via the Skill tool (it handles the actual Figma orchestration). If no Figma MCP wired up: surface the figma-use README path so the user can connect it first.
 
-On (2)/(3)/(4): emit the corresponding next-step pointer and stop.
+On (2)/(3)/(4): emit the corresponding `Next:` block and stop. For example, `Next: /design-builder:build <slug>` for implementation, or `/design-builder:design_page <name>` for another spec.
 
 ## Failure modes to avoid
 
-- **Skipping Phase 1 system check.** The three foundation files are mandatory — running without them produces specs that don't honor the project's tokens or anti-patterns.
+- **Skipping project context.** Read available system files and actual tokens; missing foundation files do not block a scoped spec or require a full interview.
 - **Paraphrasing supplied documentation.** When the user gives docs in Phase 2, USE the docs — don't restate them. Phase 2b only fires when no docs.
 - **Mood-only filtering at VARIANCE ≥ 7.** Phase 3.3 mandates a structural axis. Skipping reproduces the v2.0 "system looks bold but page looks linear" failure.
-- **Treating the page-level anchor as enough for all sections.** Phase 3.7 is mandatory — without per-section anchors, sections 3-N collapse to defaults.
-- **Vendoring the animation in this command.** `/design_page` records the chosen `animation.id` in `## Animations`. `/build` does the actual file vendoring (Phase 4c.5 logic).
+- **Ignoring section context.** Tie each planned section to its role and project evidence. Resolve additional anchors for composition decisions that remain open.
+- **Vendoring the animation in this command.** `/design_page` records the chosen `animation.id` in `## Animations`. `/build` does the actual file vendoring (Phase 3.2).
 - **Writing code.** This command writes a markdown spec only. If the user asks for code, point them at `/design-builder:build`.
 - **Calling `get_inspiration_page(id=...)`.** The param is `page_id`.
 - **Treating MCP filters as arrays.** They're singular. Multi-value = multi-call + dedupe.

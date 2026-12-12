@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.5.0 — 2026-12-12
+
+- Added shared existing-product and quick-brief routes without making full setup mandatory. Preserved explicit spec/build boundaries, native HIG, shared hosts and all six quality filters.
+- Kept dashboard/settings on the web route; removed the Q7 decorative-animation escape and obsolete operational command instructions.
+- Updated page/section anchor selection for purpose, hard requirements, ranked preferences and structural diversity, with exact/local fallbacks, labelled partial results and honest media availability.
+- Build/improve now perform available desktop/mobile and interaction verification and report unperformed checks explicitly.
+
 ## v2.4.0 — 2026-11-01
 
 - Added native Codex plugin/marketplace manifests and a portable `design-builder` skill using the existing command recipes. Preserved all Claude commands and its auditor adapter.

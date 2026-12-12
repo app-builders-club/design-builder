@@ -8,7 +8,7 @@
 
 Load this file when:
 
-- A command (typically `/create` Phase 4c, or `/improve --restructure` step 4) is about to filter `animations` and you need to know which `category` / `complexity` / `style_tag` values are valid.
+- A command (typically `/design_page` Phase 3.8, or `/improve --restructure` step 4) is about to filter `animations` and you need to know which `category` / `complexity` / `style_tag` values are valid.
 - You need to interpret an MCP response field — e.g. what's in `prompt_text`, how `placement[]` differs from `category`.
 - You're deciding whether to run the animation-lookup phase at all (gate signals, surface mapping).
 
@@ -27,7 +27,7 @@ Load this file when:
 
 Always call `list_animation_facets()` before filtering with open-vocab values you're not sure about — open vocabularies (`style_tag`, `placement`, `use_when`, `library`, `keyword`) drift over time as the catalog grows.
 
-## Primary filter triad (recommended for `/create` Phase 4c)
+## Primary filter triad (recommended for `/design_page` Phase 3.8)
 
 **MCP filters are SINGULAR strings, not arrays.** `list_animations` accepts one `category`, one `library`, one `style_tag`, etc. To "filter by 2-3 style_tags", call multiple times and dedupe by `id`.
 
@@ -69,9 +69,9 @@ If results are empty or too few (<2): drop `library` first (so you see candidate
 
 ### Mood → style_tag map
 
-For `/create` Phase 4c — translate `system.md` mood (from `list_inspiration_page_facets` mood vocab) to an animation `style_tag`:
+For `/design_page` Phase 3.8 — translate `design-system.md` mood (from `list_inspiration_page_facets` mood vocab) to an animation `style_tag`:
 
-| `system.md` mood       | preferred `style_tag`             |
+| `design-system.md` mood       | preferred `style_tag`             |
 |------------------------|-----------------------------------|
 | `moody`, `mysterious`  | `dark`                            |
 | `confident`, `editorial` | `minimal`                       |
@@ -85,11 +85,11 @@ For `/create` Phase 4c — translate `system.md` mood (from `list_inspiration_pa
 | `retro_vintage`        | `geometric` (fallback — caller may need to skip animation-lookup) |
 | `cool`, `approachable` | `minimal`                         |
 
-When the table doesn't have a clean mapping (e.g. `retro_vintage` — the catalog is light on retro motion), it's better to skip Phase 4c for that page than to force a mismatched animation.
+When the table doesn't have a clean mapping (e.g. `retro_vintage` — the catalog is light on retro motion), it's better to skip the animation lookup phase for that page than to force a mismatched animation.
 
 ## Platform note
 
-Animations are **React-only**. The MCP returns `framework='react'` for all 120 current records; there is no `platform` filter parameter. For iOS / cross / Vue / static-HTML callers, the resolver returns `[]` — Phase 4c skips entirely and the page generates without an animation integration. Do not silently fall back to "render a CSS keyframes animation inline" — Phase 4c not running is the correct behaviour, not a fallback opportunity.
+Animations are **React-only**. The MCP returns `framework='react'` for all 120 current records; there is no `platform` filter parameter. For iOS / cross / Vue / static-HTML callers, the resolver returns `[]` — the animation lookup phase skips entirely and the page generates without an animation integration. Do not silently fall back to "render a CSS keyframes animation inline" — the animation lookup phase not running is the correct behaviour, not a fallback opportunity.
 
 ## Field-by-field reference
 
@@ -125,7 +125,7 @@ Animations are **React-only**. The MCP returns `framework='react'` for all 120 c
 - **Deep-fetch param is `animation_id`, not `id`.** `get_animation(id=...)` will fail. (Same kind of footgun as `get_inspiration_page(page_id=...)`.)
 - **`prompt_text` is markdown — extract the TSX block before writing.** Look for the first fenced block tagged `tsx` or `jsx`; the rest of the markdown is install instructions, demo wiring, and notes that don't belong in a component file.
 - **Library deps are not in the project's `package.json` by default.** The caller MUST check `animation.libraries` against the project's deps before vendoring. Missing libraries go into a `Risks taken & gaps` block — never auto-`npm install`.
-- **Animations are React-only.** iOS / Vue / vanilla projects get `[]` from the resolver. The caller skips Phase 4c entirely; do not improvise an inline CSS animation as a "fallback".
+- **Animations are React-only.** iOS / Vue / vanilla projects get `[]` from the resolver. The caller skips the animation lookup phase entirely; do not improvise an inline CSS animation as a "fallback".
 - **No screenshot.** `screenshot_url` is null on `DesignReference` for animations — the preview is the verbatim TSX. When the resolver normalises the row, leave `screenshot_url=null` and let the caller render a textual card instead of a visual one.
 
 ## Known issues
@@ -135,6 +135,8 @@ Animations are **React-only**. The MCP returns `framework='react'` for all 120 c
 ## Future extensions (KB-EXTENSION)
 
 - **`framework='vanilla_html'` records** — reserved in the closed vocab; 0 records today. When records arrive, refresh the §"Coverage at a glance" framework counts and the §"Field-by-field reference" classification notes. Resolver dispatch needs no change — `framework` is just another singular filter on the same MCP tool.
-- **iOS-native motion catalog** — separate sibling entity if it ships (`mcp__designlib__list_ios_motion`). Different schema (Core Animation / SwiftUI `withAnimation`), different resolver type. Not a `framework='swift'` row on `animations`. The schema map for that catalog will live in a sibling file `ios_motion.md`. Until then: iOS callers skip Phase 4c.
+- **iOS-native motion catalog** — separate sibling entity if it ships (`mcp__designlib__list_ios_motion`). Different schema (Core Animation / SwiftUI `withAnimation`), different resolver type. Not a `framework='swift'` row on `animations`. The schema map for that catalog will live in a sibling file `ios_motion.md`. Until then: iOS callers skip the animation lookup phase.
 
 <!-- KB-EXTENSION: add new framework / catalog row here -->
+
+Animation lookup is optional support for a brief-supported interaction. Adding a catalog animation never repairs a failed Distinctiveness Gate Q7; reduced-motion output must retain the task and product identity.

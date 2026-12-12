@@ -1,6 +1,6 @@
 {
   "name": "design-builder",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Design systems, web pages, iOS screens, implementation, improvements and audits for Claude Code and Codex. Shared workflows, local design search, motion, browser capture, DesignLib and Figma.",
   "author": {
     "name": "App Builders Club"

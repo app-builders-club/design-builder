@@ -7,7 +7,7 @@ Read [host compatibility](../references/host-compatibility.md) before executing 
 
 # /design-builder:setup — establish the design foundation
 
-You are the entry point for a brand-new design project. Activate the `design` skill (`skills/design/SKILL.md`). You produce the artifacts in `design/` that every later command (`/design_page`, `/design_screen`, `/build`, `/improve`, `/review`) relies on. Until you finish, the user has no design system.
+You are the explicit full-foundation workflow for a brand-new or existing design project. Activate the `design` skill (`skills/design/SKILL.md`). You produce the full foundation artifacts in `design/`. Other commands can use a scoped brief and actual project tokens without completing setup. For existing products inspect and preserve their system/identity; do not assume an absent design/ folder means no design system.
 
 ## Phase 0 — Scaffold + stack detect (NEW in v2.1)
 
@@ -172,9 +172,9 @@ Show the mapping to the user only if the translation is non-obvious or lossy.
 
 1. Call `get_design_reference(type='palette', filters={industry, mood: <one>, audience}, limit=4)`.
 2. Call `get_design_reference(type='font_pair', filters={industry, mood: <one>}, limit=4)`.
-3. Call `get_design_reference(type='page', filters={page_type='marketing_landing', mood: <one>, style_family: <one or omitted>}, limit=6)` — to ground in real examples. If you want to mix moods, call this 2-3 times with different `mood` values and dedupe by `id`.
+3. For web, call `get_design_reference(type='page', filters={platform:'web', page_type:<brief page purpose>, hard_constraints:{appearance:<required theme>}, preferences:{mood:<one>, industry:<brief industry>, style_family:<optional>}}, limit=3)` with known applicable values only. Use a relevant good_for_stage when section purpose is known instead of inventing a catalogue page type. Purpose and hard requirements never relax; fields must not overlap hard_constraints/preferences. The resolver detects recommendation support and keeps exact-list/local fallback. Prefer meaningful structural/interaction differences over first ids or colour variants; label partial analogues and incomplete search. For native/cross, retain landing_patterns/HIG resolution rather than web recommendation calls.
 
-**Structural axis (mandatory if user banned typical structure).** If Phase 1 Q7 captured a constraint like "не типичная структура лендинга" / "non-standard layout" / "off-grid" / VARIANCE ≥ 7 in dials, ALSO call `list_inspiration_pages` filtered by `signature` (e.g. `off_grid`, `asymmetric`, `scroll_narrative`, `editorial_layout`) — at least one candidate must be anchored on a structurally distinctive page, not just a visually distinctive one. Otherwise the system you ship will look bold but `/build` will reproduce a classic linear landing on top of it.
+**Structural axis (mandatory if user banned typical structure).** If Phase 1 Q7 captured a constraint like "не типичная структура лендинга" / "non-standard layout" / "off-grid" / VARIANCE ≥ 7 in dials, resolve through the same page resolver with a supported `signature` (e.g. `off_grid`, `asymmetric`, `scroll_narrative`, `editorial_layout`) in preferences, or hard_constraints only when the brief explicitly requires that exact structure — at least one candidate must be anchored on a structurally distinctive page, not just a visually distinctive one. Otherwise the system you ship will look bold but `/build` will reproduce a classic linear landing on top of it.
 
 From these, assemble **2-3 direction candidates**. Each candidate combines:
 
@@ -183,6 +183,8 @@ From these, assemble **2-3 direction candidates**. Each candidate combines:
 - a spacing scale (default `4 / 8 / 16 / 24 / 40 / 64` unless project signals otherwise),
 - a mood label (1-3 words),
 - 2-4 inspiration_page IDs as named references.
+
+Use the media contract in `inspiration_pages.md`: relative screenshot_path is server-local, url_guess is unconfirmed and never auto-opened/captured. An absolute HTTP(S) preview candidate is not available until observed loading; otherwise use a text-only card.
 
 For richer candidates, **deep-fetch** each anchor via `mcp__designlib__get_inspiration_page(page_id=<id>)` to access full `palette.role_intent`, `typography.character`, `sections`, and `why_it_works` (the list response truncates these).
 

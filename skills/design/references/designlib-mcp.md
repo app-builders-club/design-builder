@@ -103,7 +103,7 @@ Responses >25 000 chars are truncated with `meta.truncated=true`. Only happens o
 |---|---|
 | Web UX guidelines, tech-stack specifics, anti-patterns | local CSV (`scripts/search.py`) |
 | Charts, landing patterns, icons | **designlib MCP** (`list_chart_types` / `list_landing_patterns` / `list_icons`) |
-| Whole-page web references (palette + typography + sections + generation_prompt) | **designlib MCP** (`list_inspiration_pages` / `get_inspiration_page`) — see `references/inspiration_pages.md` |
+| Web page and section references | **designlib MCP** (`recommend_references`, exact `list_inspiration_pages`, detail `get_inspiration_page`) — see [recommendations and media contract](inspiration_pages.md) |
 | Animations (React component recipes — hero / background / text-effect / loader / overlay) | **designlib MCP** (`list_animations` / `get_animation`) — see `references/animations.md` |
 | iOS-native HIG details (materials, haptics, gestures, Liquid Glass specifics) | `references/ios/` |
 | Brand identity, logos, CIP, slides, banners | `references/brand/`, `references/design/`, `references/slides/` |

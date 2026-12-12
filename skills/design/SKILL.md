@@ -12,10 +12,10 @@ The two failure modes this skill exists to prevent — read first.
 
 ## Discovery proportional to the task
 
-Use setup discovery for a new, undecided design direction. Reuse a supplied brief,
-existing tokens and choices already accepted in this chat. For scoped reviews and
-fixes, proceed with the available project context. If the user delegates choices,
-state your assumptions and continue; ask only for consequential missing information.
+Use the [product context workflow](references/product-context.md). For an
+existing interface, inspect the product and reuse its system and accepted choices.
+For a new surface, establish the brief and direction. Use full setup when the request
+covers a reusable foundation. Ask only for missing decisions that affect the work.
 
 ## Failure mode 2 — describing variants in prose instead of rendering
 
@@ -77,13 +77,13 @@ The shared audit lives in `references/audit-workflow.md`; run it inline when del
 
 1. **Project tokens** — `design/tokens.css`, `design/design-system.md`, `design/style-guide.md`, `design/content-library.md`, `tailwind.config.*`, `*.xcassets`. Read when a command wants "use what the user has".
 1.5. **Spec files (only for /build)** — `design/pages/<name>.md`, `design/screens/<name>.md`. /build's primary Layer 1 source: the spec already committed to the references during `/design_page` / `/design_screen`, including chosen anchor `inspiration_page` IDs and per-section anchors. /build does NOT re-resolve references; it honors what the spec captured. (For /design_page, /design_screen, /setup, /improve, /review — sources 1, 2, 3, 4, 5 apply as before, no spec source.)
-2. **designlib MCP** — primary source for most types. New in v2.0: `inspiration_pages` (whole-page references with palette / typography / sections / generation_prompt) via `list/get_inspiration_pages`, plus `animations` (whole React component recipes — hero / background / text-effect / loader / overlay, verbatim TSX in `prompt_text`) via `list/get_animations`. Existing: palettes, styles, font_pairs, icons, landing_patterns, chart_types, domains. **Filters are SINGULAR** (one mood, one signature, one keyword, one category); to combine values, call multiple times and dedupe.
+2. **designlib MCP** — primary external source for many types. For web page or section references use `recommend_references` when available, with a bounded exact-list fallback on older servers. Use `get_inspiration_page(page_id=...)` for details. Other sources include React animation recipes, palettes, styles, font pairs, icons, landing patterns, chart types and domains. Exact filters take singular values.
 3. **Local CSV** — [`scripts/search.py`](scripts/search.py) over `data/`. UX guidelines, tech-stack specifics, react-performance, ui-reasoning, app-interface, anti-patterns. (Charts, landing_patterns, icons → designlib MCP, no longer local.)
 4. **iOS HIG references** — [`references/ios/`](references/ios/README.md). Apple-specific rules. Use when filters specify `platform='ios'`.
 5. **Free generation** — last resort. Mark `source='free'` on the result.
 
 If `designlib` MCP is NOT connected and a user starts a design system from scratch, tell them once:
-> "designlib MCP is not connected. It gives authoritative palettes/fonts/inspiration_pages for web + iOS. Check the plugin MCP connection in your host. Proceeding with local CSV fallback."
+> "DesignLib is unavailable. I used local design guidance and the project context."
 
 ### Motion sub-source (KB-EXTENSION)
 
@@ -93,15 +93,21 @@ The motion skill also owns **video mode** (HyperFrames) when the user asks for a
 
 ### Live web reference capture (visual augmenter, KB-EXTENSION)
 
-Not a Layer 1 source on its own — a *visual augmenter* for sources that already return a record with a `url` field (today: `inspiration_pages.url`; future: any whole-page reference). The canonical fact still comes from designlib MCP; `playwright-cli` ([`../playwright-cli/SKILL.md`](../playwright-cli/SKILL.md)) just adds rendered pixels so commands can reason about composition, not only metadata.
+Use browser capture to supplement catalog metadata for an explicitly validated
+`media.source_url` or a separately identified, authorized page. Treat `url_guess`
+as a provenance hint and relative `screenshot_path` as server-local. Check an
+absolute preview candidate as an image before presenting it as available.
 
-Used by `/improve --restructure` (caches inspiration_page captures to `design/.cache/inspiration/<page_id>.png`) and `/review` (captures user-supplied URLs to `design/screenshots/<slug>.<viewport>.png` for the auditor). Skip silently if `playwright-cli` is unavailable — never block a rebuild on it.
+`/build` and `/improve` use available browser tools to verify the product against
+the brief. `/review` can capture supplied routes for the auditor. See the shared
+[verification workflow](references/product-context.md) and the
+[Playwright CLI skill](../playwright-cli/SKILL.md) where applicable.
 
 <!-- KB-EXTENSION: add new source here -->
 
 ## Schema map for `inspiration_pages`
 
-[`references/inspiration_pages.md`](references/inspiration_pages.md) — vocab, filter triad, field semantics, known issues. Load whenever a command resolves `type='page'`. Key facts: `inspiration_pages` are **web-only**; `list_inspiration_pages` returns a SUBSET of fields (deep-fetch via `get_inspiration_page(page_id=...)` for palette/typography/sections/generation_prompt).
+[`references/inspiration_pages.md`](references/inspiration_pages.md) — web-only catalog, recommendation and exact filters, detail fields, and media availability.
 
 ## Platform router
 
@@ -139,7 +145,7 @@ For new branding, do not invent audience or product facts. For bounded review/fi
 |---|---|
 | [`references/architecture.md`](references/architecture.md) | Three-layer model + extension points |
 | [`references/design-dials.md`](references/design-dials.md) | Design Dials detail (VARIANCE / MOTION / DENSITY) |
-| [`references/distinctiveness-gate.md`](references/distinctiveness-gate.md) | Pre-emit gate; HARD on `/setup`, SOFT on `/design_page` and `/design_screen`, evaluator inside `/review` |
+| [`references/distinctiveness-gate.md`](references/distinctiveness-gate.md) | Pre-emit gate; hard on setup, one retry on spec generation and build, evaluator inside review |
 | [`references/ux-writing.md`](references/ux-writing.md) | General UX writing principles |
 
 ### Web
@@ -209,13 +215,17 @@ The Distinctiveness Gate asks the model — privately, before showing the user �
 - **HARD mode** on `/setup` direction candidates: failures regenerate silently.
 - **HARD-with-1-retry** on `/design_page` and `/design_screen` page output: first failure regenerates once with a changed input; second failure emits SOFT with a `Risks taken & gaps` block.
 - **SOFT mode** on `/improve` (default mechanical mode): annotate, don't regenerate user code.
+- **HARD mode** on an `/improve --restructure` design proposal: ground the load-bearing element in the user's task before applying the plan.
 - **Evaluator mode** inside `/review`: the auditor applies it to as-built surfaces.
 
 Full spec: [`references/distinctiveness-gate.md`](references/distinctiveness-gate.md).
 
 ## Design Direction
 
-Commit to a BOLD direction. Purpose / tone / differentiation. Bold maximalism and refined minimalism both work — the key is intentionality. For `/design_page`, `/design_screen`, and `/build`, the direction is read from `design/design-system.md` (set by `/setup`); commands must respect it, not override.
+Set a direction that follows the user's task and product identity. For an existing
+product, read the direction from its design system and implementation. For a new
+surface without a foundation, derive it from the brief and capture it in the spec.
+`/build` implements that direction.
 
 ## Design Dials
 
